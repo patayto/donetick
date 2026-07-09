@@ -7,6 +7,7 @@ import (
 	config "donetick.com/core/config"
 	chModel "donetick.com/core/internal/chore/model"
 	lModel "donetick.com/core/internal/label/model"
+	projModel "donetick.com/core/internal/project/model"
 	"donetick.com/core/logging"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -92,6 +93,40 @@ func (r *LabelRepository) AssignLabelsToChore(ctx context.Context, choreID int, 
 	})
 }
 
+func (r *LabelRepository) AssignLabelsToProject(ctx context.Context, projectID int, userID int, circleID int, toBeAdded []int, toBeRemoved []int) error {
+	if len(toBeAdded) < 1 && len(toBeRemoved) < 1 {
+		return nil
+	}
+	if !r.isLabelsAssignableByUser(ctx, userID, circleID, toBeAdded, toBeRemoved) {
+		return errors.New("labels are not assignable by user")
+	}
+
+	var projectLabels []*projModel.ProjectLabels
+	for _, labelID := range toBeAdded {
+		projectLabels = append(projectLabels, &projModel.ProjectLabels{
+			ProjectID: projectID,
+			LabelID:   labelID,
+			UserID:    userID,
+		})
+	}
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if len(toBeRemoved) > 0 {
+			if err := r.db.WithContext(ctx).Where("project_id = ? AND user_id = ? AND label_id IN (?)", projectID, userID, toBeRemoved).Delete(&projModel.ProjectLabels{}).Error; err != nil {
+				return err
+			}
+		}
+		if len(toBeAdded) > 0 {
+			if err := r.db.WithContext(ctx).Clauses(clause.OnConflict{
+				Columns:   []clause.Column{{Name: "project_id"}, {Name: "label_id"}, {Name: "user_id"}},
+				DoNothing: true,
+			}).Create(&projectLabels).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func (r *LabelRepository) DeassignLabelsFromChore(ctx context.Context, choreID int, userID int, labelIDs []int) error {
 	if err := r.db.WithContext(ctx).Where("chore_id = ? AND user_id = ? AND label_id IN (?)", choreID, userID, labelIDs).Delete(&chModel.ChoreLabels{}).Error; err != nil {
 		return err
@@ -114,6 +149,10 @@ func (r *LabelRepository) DeassignLabelFromAllChoreAndDelete(ctx context.Context
 
 		if err := tx.Where("label_id = ?", labelID).Delete(&chModel.ChoreLabels{}).Error; err != nil {
 			log.Debug("Error deleting chore labels")
+			return err
+		}
+		if err := tx.Where("label_id = ?", labelID).Delete(&projModel.ProjectLabels{}).Error; err != nil {
+			log.Debug("Error deleting project labels")
 			return err
 		}
 		// delete the actual label:
@@ -141,6 +180,11 @@ func (r *LabelRepository) DeleteLabels(ctx context.Context, userID int, ids []in
 	tx := r.db.WithContext(ctx).Begin()
 
 	if err := tx.Where("label_id IN (?)", ids).Delete(&chModel.ChoreLabels{}).Error; err != nil {
+		tx.Rollback()
+		return err
+	}
+
+	if err := tx.Where("label_id IN (?)", ids).Delete(&projModel.ProjectLabels{}).Error; err != nil {
 		tx.Rollback()
 		return err
 	}

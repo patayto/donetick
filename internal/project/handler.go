@@ -146,6 +146,20 @@ func (h *Handler) updateProject(c *gin.Context) {
 		return
 	}
 
+	existing, err := h.pRepo.GetProjectByID(c, projectID, currentUser.CircleID)
+	if err != nil {
+		c.JSON(500, gin.H{
+			"error": "Error getting project",
+		})
+		return
+	}
+	if existing.CreatedBy != currentUser.ID {
+		c.JSON(403, gin.H{
+			"error": "user does not have permission to update this project",
+		})
+		return
+	}
+
 	project := &pModel.Project{
 		ID:          projectID,
 		Name:        req.Name,
@@ -154,7 +168,7 @@ func (h *Handler) updateProject(c *gin.Context) {
 		Icon:        req.Icon,
 	}
 
-	if err := h.pRepo.UpdateProject(c, project, currentUser.ID, currentUser.CircleID); err != nil {
+	if err := h.pRepo.UpdateProject(c, project, currentUser.CircleID); err != nil {
 		c.JSON(500, gin.H{
 			"error": err.Error(),
 		})
@@ -206,7 +220,21 @@ func (h *Handler) deleteProject(c *gin.Context) {
 		return
 	}
 
-	if err := h.pRepo.DeleteProject(c, projectID, currentUser.ID, currentUser.CircleID); err != nil {
+	existing, err := h.pRepo.GetProjectByID(c, projectID, currentUser.CircleID)
+	if err != nil {
+		c.JSON(500, gin.H{
+			"error": "Error getting project",
+		})
+		return
+	}
+	if existing.CreatedBy != currentUser.ID {
+		c.JSON(403, gin.H{
+			"error": "user does not have permission to delete this project",
+		})
+		return
+	}
+
+	if err := h.pRepo.DeleteProject(c, projectID, currentUser.CircleID); err != nil {
 		c.JSON(500, gin.H{
 			"error": err.Error(),
 		})
