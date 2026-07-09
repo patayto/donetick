@@ -5,6 +5,7 @@ import (
 	"time"
 
 	chModel "donetick.com/core/internal/chore/model"
+	pModel "donetick.com/core/internal/project/model"
 	uModel "donetick.com/core/internal/user/model"
 )
 
@@ -26,6 +27,12 @@ const (
 	// Subtask events
 	EventTypeSubtaskUpdated   EventType = "subtask.updated"
 	EventTypeSubtaskCompleted EventType = "subtask.completed"
+
+	// Project events
+	EventTypeProjectCreated   EventType = "project.created"
+	EventTypeProjectUpdated   EventType = "project.updated"
+	EventTypeProjectDeleted   EventType = "project.deleted"
+	EventTypeProjectCompleted EventType = "project.completed"
 
 	// System events
 	EventTypeConnectionEstablished EventType = "connection.established"
@@ -71,6 +78,20 @@ type SubtaskEventData struct {
 	ChoreID     int          `json:"choreId"`
 	SubtaskID   int          `json:"subtaskId"`
 	CompletedAt *time.Time   `json:"completedAt"`
+	User        *uModel.User `json:"user"`
+}
+
+// ProjectEventData contains data for project-related events
+type ProjectEventData struct {
+	Project *pModel.Project `json:"project"`
+	User    *uModel.User    `json:"user"`
+}
+
+// ProjectDeletedData contains data for project deletion events
+type ProjectDeletedData struct {
+	ProjectID   int          `json:"projectId"`
+	ProjectName string       `json:"projectName"`
+	CircleID    int          `json:"circleId"`
 	User        *uModel.User `json:"user"`
 }
 
@@ -183,6 +204,40 @@ func NewSubtaskCompletedEvent(choreID, subtaskID int, completedAt *time.Time, us
 		SubtaskID:   subtaskID,
 		CompletedAt: completedAt,
 		User:        user,
+	})
+}
+
+// NewProjectCreatedEvent creates a project creation event
+func NewProjectCreatedEvent(project *pModel.Project, user *uModel.User) *Event {
+	return NewEvent(EventTypeProjectCreated, project.CircleID, &ProjectEventData{
+		Project: project,
+		User:    user,
+	})
+}
+
+// NewProjectUpdatedEvent creates a project update event
+func NewProjectUpdatedEvent(project *pModel.Project, user *uModel.User) *Event {
+	return NewEvent(EventTypeProjectUpdated, project.CircleID, &ProjectEventData{
+		Project: project,
+		User:    user,
+	})
+}
+
+// NewProjectDeletedEvent creates a project deletion event
+func NewProjectDeletedEvent(projectID int, projectName string, circleID int, user *uModel.User) *Event {
+	return NewEvent(EventTypeProjectDeleted, circleID, &ProjectDeletedData{
+		ProjectID:   projectID,
+		ProjectName: projectName,
+		CircleID:    circleID,
+		User:        user,
+	})
+}
+
+// NewProjectCompletedEvent creates a project completion event
+func NewProjectCompletedEvent(project *pModel.Project, user *uModel.User) *Event {
+	return NewEvent(EventTypeProjectCompleted, project.CircleID, &ProjectEventData{
+		Project: project,
+		User:    user,
 	})
 }
 

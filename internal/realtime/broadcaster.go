@@ -7,6 +7,7 @@ import (
 
 	"donetick.com/core/config"
 	chModel "donetick.com/core/internal/chore/model"
+	pModel "donetick.com/core/internal/project/model"
 	uModel "donetick.com/core/internal/user/model"
 )
 
@@ -132,6 +133,54 @@ func (b *EventBroadcaster) BroadcastSubtaskCompleted(choreID, subtaskID int, com
 	event.SyncVersion = syncVersion
 
 	b.service.BroadcastToCircle(circleID, event)
+}
+
+// BroadcastProjectCreated broadcasts a project creation event
+func (b *EventBroadcaster) BroadcastProjectCreated(project *pModel.Project, user *uModel.User) {
+	if !b.service.config.Enabled {
+		return
+	}
+
+	event := NewProjectCreatedEvent(project, user)
+	event.ID = b.generateEventID()
+
+	b.service.BroadcastToCircle(project.CircleID, event)
+}
+
+// BroadcastProjectUpdated broadcasts a project update event
+func (b *EventBroadcaster) BroadcastProjectUpdated(project *pModel.Project, user *uModel.User) {
+	if !b.service.config.Enabled {
+		return
+	}
+
+	event := NewProjectUpdatedEvent(project, user)
+	event.ID = b.generateEventID()
+
+	b.service.BroadcastToCircle(project.CircleID, event)
+}
+
+// BroadcastProjectDeleted broadcasts a project deletion event
+func (b *EventBroadcaster) BroadcastProjectDeleted(projectID int, projectName string, circleID int, user *uModel.User) {
+	if !b.service.config.Enabled {
+		return
+	}
+
+	event := NewProjectDeletedEvent(projectID, projectName, circleID, user)
+	event.ID = b.generateEventID()
+
+	b.service.BroadcastToCircle(circleID, event)
+}
+
+// BroadcastProjectCompleted broadcasts a project completion event
+func (b *EventBroadcaster) BroadcastProjectCompleted(project *pModel.Project, user *uModel.User) {
+	if !b.service.config.Enabled {
+		return
+	}
+
+	event := NewProjectCompletedEvent(project, user)
+	event.ID = b.generateEventID()
+
+	b.service.BroadcastToCircle(project.CircleID, event)
 }
 
 // generateEventID generates a unique event ID
