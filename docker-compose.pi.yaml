@@ -1,0 +1,21 @@
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: donetick/Dockerfile.dev
+    container_name: donetick-pi
+    restart: unless-stopped
+    volumes:
+      - /home/patrick/donetick/data:/data
+    ports:
+      - "2021:2021"
+    environment:
+      - DT_ENV=selfhosted
+      - DT_SQLITE_PATH=/data/donetick.db
+      - DT_STORAGE_BASE_PATH=/data/uploads
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:2021/api/v1/health"]
+      start_period: 1m
+      timeout: 5s
+      interval: 1m
+      retries: 3
