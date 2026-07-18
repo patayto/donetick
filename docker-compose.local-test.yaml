@@ -1,0 +1,8 @@
+# Override for `make deploy-local`: runs docker-compose.pi.yaml's exact
+# image and environment on your Mac's local Docker daemon, pointed at a
+# disposable local data directory instead of the Pi's.
+services:
+  app:
+    container_name: donetick-local-test
+    volumes:
+      - ./tmp/donetick-local-test/data:/data
